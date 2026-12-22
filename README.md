@@ -31,7 +31,7 @@ In early tests the LLM sometimes got the sign wrong ("15% lower" when it was +15
 
 ## Example output
 
-<img src="telegram.png" width="350">
+<img src="telegram.jpg" width="350">
 
 ## Setup
 
@@ -49,4 +49,4 @@ n8n · REST API (Open-Meteo) · JavaScript · OpenAI API · Telegram Bot API
 
 ## Author
 **Đinh Đăng Tiến Đạt**,
-[LinkedIn](www.linkedin.com/in/tiendatwork) · [GitHub](https://github.com/datdinhwork)
+[LinkedIn](https://www.linkedin.com/in/tiendatwork) · [GitHub](https://github.com/datdinhwork)
