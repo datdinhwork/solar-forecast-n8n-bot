@@ -1,0 +1,171 @@
+{
+  "name": "Solar Daily Forecast",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -160,
+        -32
+      ],
+      "id": "9329b403-baed-4c50-a1ef-b1dfe27b4f64",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=10.82&longitude=106.63&daily=shortwave_radiation_sum,sunshine_duration,precipitation_probability_max&timezone=Asia%2FHo_Chi_Minh&forecast_days=1",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        48,
+        -32
+      ],
+      "id": "12158fce-160f-4e24-9da3-1189c4636179",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('HTTP Request').first().json.daily;\n\nconst kWp = 1000;          // công suất nhà máy giả (kWp)\nconst PR = 0.80;           // Performance Ratio giả định\nconst avgIrr = 4.8;        // bức xạ trung bình TP.HCM (kWh/m²/ngày)\n\nconst irr = d.shortwave_radiation_sum[0] / 3.6;   // MJ/m² → kWh/m²\nconst expected = kWp * irr * PR;\nconst baseline = kWp * avgIrr * PR;\nconst rain = d.precipitation_probability_max[0];\nconst pct = Math.round((expected / baseline - 1) * 100);\n\n// So sánh với trung bình (tính bằng code, không để AI tự suy)\nconst comparison = pct >= 0\n  ? `cao hơn trung bình ${pct}%`\n  : `thấp hơn trung bình ${Math.abs(pct)}%`;\n\n// Lời khuyên theo luật O&M\nlet advice;\nif (rain >= 60) {\n  advice = 'Khả năng mưa cao: hoãn vệ sinh tấm pin, kiểm tra thoát nước và tủ điện.';\n} else if (pct <= -20) {\n  advice = 'Sản lượng dự kiến thấp hơn trung bình trên 20%: báo trước cho khách hàng.';\n} else {\n  advice = 'Trời nắng tốt: theo dõi PR và cảnh báo inverter; có thể vệ sinh tấm pin vào sáng sớm.';\n}\n\nreturn [{\n  json: {\n    date: d.time[0],\n    irradiation_kwh_m2: +irr.toFixed(2),\n    sunshine_hours: +(d.sunshine_duration[0] / 3600).toFixed(1),\n    rain_probability_pct: rain,\n    expected_kwh: Math.round(expected),\n    vs_average_pct: pct,\n    comparison,\n    advice,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        -32
+      ],
+      "id": "b74fac88-5503-4436-9a8c-3e3e2a20da7c",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=Bạn là kỹ sư vận hành (O&M) nhà máy điện mặt trời 1 MWp tại TP.HCM. Viết tin nhắn dự báo sản lượng gửi nhóm vận hành.\n\nDữ liệu (giữ nguyên số và ý, không tự suy luận thêm):\n- Ngày: {{ $json.date }}\n- Bức xạ dự báo: {{ $json.irradiation_kwh_m2 }} kWh/m²\n- Giờ nắng: {{ $json.sunshine_hours }} h\n- Khả năng mưa: {{ $json.rain_probability_pct }}%\n- Sản lượng dự kiến: {{ $json.expected_kwh }} kWh, {{ $json.comparison }}\n- Lời khuyên: {{ $json.advice }}\n\nYêu cầu:\n- Tiếng Việt, viết hoa đúng chính tả, tối đa 6 dòng, mỗi dòng 1 ý, có emoji đầu dòng.\n- Không dùng markdown (không dùng ** hay #).\n- Dòng cuối là lời khuyên ở trên, chỉ được diễn đạt lại cho tự nhiên, không đổi ý."
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        464,
+        -32
+      ],
+      "id": "39136967-945f-41b6-b591-bf87159f5705",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "CNfngWmtQbQ5bXj8",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+        "parameters": {
+            "chatId": "YOUR_TELEGRAM_CHAT_ID",
+            "text": "={{ $json.output[0].content[0].text }}",
+            "additionalFields": {
+                "appendAttribution": false
+            }
+        },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        816,
+        -32
+      ],
+      "id": "d0f5074b-8a19-488a-b803-3f9265c42483",
+      "name": "Send a text message",
+      "webhookId": "2b3a6a9b-5804-46bf-91b3-5b601890dd33",
+      "credentials": {
+        "telegramApi": {
+          "id": "SjHIruQpBYnli9qZ",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timeSavedMode": "fixed",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": -1,
+    "availableInMCP": false
+  },
+  "versionId": "303a3e7c-890a-42d9-8ec2-57e688f1ccb5",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4bcd833442f8777b9ae7d656ff5d0eb74f7ac3cfb2439e4d5bde012b21796811"
+  },
+  "id": "ADpPNNDKUvylciq6",
+  "tags": []
+}
